@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <link rel="stylesheet" href="script.js">
+    <style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            cursor: pointer;
+            background-color: #f2f2f2;
+        }
+        th:hover {
+            background-color: #e2e2e2;
+        }
+
+    </style>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+<body>
+    <h1>Dashboard</h1>
+    <div class="header">
+        <span>{{ user.username }}</span>
+        <span>{{ user.is_superuser }}</span>
+    <a href="{% url 'logout' %}">Log Out</a>
+    </div>
+
+    {% if user.is_staff %}
+                <h2>Your Details</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Hire Date</th>
+                        <th>Date of Birth</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ employee.name }}</td>
+                        <td>{{ employee.email }}</td>
+                        <td>{{ employee.dept }}</td>
+                        <td>{{ employee.hire_date }}</td>
+                        <td>{{ employee.dob }}</td>
+                        <td>{{ employee.status }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h2>Your Requests</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Request Type</th>
+                        <th>Priority Level</th>
+                        <th>Request Details</th>
+                        <th>Timestamp</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for request in personal_requests %}
+                    <tr>
+                        <td>{{ request.request_type }}</td>
+                        <td>{{ request.priority_level }}</td>
+                        <td>{{ request.request_details }}</td>
+                        <td>{{ request.timestamp }}</td>
+                        <td>{{ request.status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        <h3>Remaining Leave Days</h3>
+        <p>You have <strong>{{ user.remaining_leave_days }}</strong> days leave remaining.</p>
+        
+        <h2>Add Request</h2>
+        <form method="POST">
+            {% csrf_token %}
+            {{ request_form.as_p }}
+            <button type="submit" name="add_request">Submit Request</button>
+        </form>
+    {% endif %}
+
+    {% if user.is_superuser %}
+        <h2>Add Program</h2>
+        <form method="POST">
+            {% csrf_token %}
+            {{ program_form.as_p }}
+            <button type="submit" name="add_program">Submit Program</button>
+        </form>
+
+        <h2>Add Program to Employee</h2>
+        <form method="POST" id="addProgramToEmployeeForm">
+            {% csrf_token %}
+            <label for="employeeEmail">Employee Email:</label>
+            <input type="email" name="employee_email" required placeholder="Enter employee's email...">
+            <label for="programDetails">Program Details:</label>
+            <textarea name="program_details" required placeholder="Enter program details..."></textarea>
+            <button type="submit" name="add_program_to_employee">Submit Program to Employee</button>
+        </form>
+        <h2>All Employees</h2>
+        <input type="text" id="search" placeholder="Search by name or email...">
+        <table id="employeeTable">
+            <thead>
+                <tr>
+                    <th onclick="sortTable(0)">Name</th>
+                    <th onclick="sortTable(1)">Email</th>
+                    <th onclick="sortTable(2)">Programs</th>
+                    <th onclick="sortTable(3)">Department</th>
+                    <th onclick="sortTable(4)">Status</th>
+                    <th onclick="sortTable(5)">Hire Date</th>
+                    <th onclick="sortTable(6)">Date of Birth</th>
+
+                </tr>
+            </thead>
+            <tbody>
+                {% for employee in employees %}
+                <tr>
+                    <td>{{ employee.name }}</td>
+                    <td>{{ employee.email }}</td>
+                    <td>{{ employee.en_prog.all|join:", " }}</td>
+                    <td>{{ employee.dept }}</td>
+                    <td>{{ employee.status }}</td>
+                    <td>{{ employee.hire_date }}</td>
+                    <td>{{ employee.dob }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <h2>Employee Performance Overview</h2>
+        <input type="text" id="search" placeholder="Search by name or email...">
+        <table id="employeeTable">
+            <thead>
+                <tr>
+                    <th onclick="sortTable(0)">Email</th>
+                    <th onclick="sortTable(1)">Pay</th>
+                    <th onclick="sortTable(2)">Performance Ratio</th>
+                    <th onclick="sortTable(3)">Contribution</th>
+                    <th onclick="sortTable(4)">Recommendation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for employee in employees %}
+                <tr>
+                    <td>{{ employee.email }}</td>
+                    <td>{{ employee.calculate_total_pay }}</td> <!-- Display calculated pay -->
+                    <td>{{ employee.get_performance_ratio|floatformat:2 }}</td> <!-- Display performance ratio -->
+                    <td>{{ employee.get_contribution_rating }}</td> <!-- Display contribution rating -->
+                    <td>{{ employee.get_recommendation }}</td> <!-- Display recommendation -->
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+
+    <h2>Statistics</h2>
+    <p>Total Employees: <span id="totalEmployees">{{ total_employees }}</span></p>
+    <p>Full-Time Employees: <span id="fullTimeCount">{{ full_time_count }}</span></p>
+    <p>Part-Time Employees: <span id="partTimeCount">{{ part_time_count }}</span></p>
+    <p>Pending Requests: <span id="pendingRequestsCount">{{ pending_requests_count }}</span></p>
+
+    <h1>Program List</h1>
+    <ul id="programList"></ul>
+
+    <h2>Employee Requests</h2>
+    <input type="text" id="requestSearch" placeholder="Search requests...">
+    <table id="requestsTable">
+        <thead>
+            <tr>
+                <th onclick="sortTable(0)">Employee Name</th>
+                <th onclick="sortTable(1)">Request Type</th>
+                <th onclick="sortTable(2)">Priority Level</th>
+                <th onclick="sortTable(3)">Request Details</th>
+                <th onclick="sortTable(4)">Timestamp</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+    </table>
+    <form method="POST">
+        {% csrf_token %}
+        <button type="submit" name="undo">Undo</button>
+        <button type="submit" name="redo">Redo</button>
+    </form>
+
+    <h1>Dashboard</h1>
+    <canvas id="employeeStatsChart" width="400" height="200"></canvas>
+
+
+
+<h2>Export Data</h2>
+<form method="GET" action="{% url 'export_employees' %}">
+    <button type="submit">Export Employees to Excel</button>
+</form>
+
+<form method="GET" action="{% url 'export_requests' %}">
+    <button type="submit">Export Requests to PDF</button>
+</form>
+    {% endif %}
+
+<script>
+$(document).ready(function() {
+    // Fetch employee requests and attach button event listeners
+    fetchEmployeeRequests();
+    
+    // Event listener for the search input
+    $("#requestSearch").on("input", function() {
+        fetchEmployeeRequests($(this).val());
+    });
+
+    // Function to fetch employee requests based on a search query
+    function fetchEmployeeRequests(query = '') {
+        $.ajax({
+            url: "{% url 'get_employee_requests' %}",
+            data: { 'query': query },
+            dataType: 'json',
+            success: function(data) {
+                console.log(data);
+                const requestsTableBody = $("#requestsTable tbody");
+                requestsTableBody.empty(); // Clear existing rows
+
+                if (Array.isArray(data)) {
+                    data.forEach(function(request) {
+                        const newRow = `
+                            <tr id="request-${request.id}" data-id="${request.id}">
+                                <td>${request.emp_id__name}</td>
+                                <td>${request.request_type}</td>
+                                <td>${request.priority_level}</td>
+                                <td>${request.request_details}</td>
+                                <td>${request.timestamp}</td>
+                                <td class="status-cell">${request.status}</td>
+                                <td>
+                                    <button class="approve-btn" data-request-id="${request.id}" style="color: green;">✔️</button>
+                                    <button class="reject-btn" data-request-id="${request.id}" style="color: red;">❌</button>
+                                </td>
+                            </tr>`;
+                        requestsTableBody.append(newRow);
+                    });
+
+                    // Reattach event listeners for the newly added buttons
+                    attachButtonEventListeners();
+                }
+            },
+            error: function(jqXHR, textStatus, errorThrown) {
+                console.error('Error fetching requests:', textStatus, errorThrown);
+            }
+        });
+    }
+
+    // Function to attach event listeners for approve and reject buttons
+function attachButtonEventListeners() {
+    // Attach click event for approve buttons
+    $(".approve-btn").off('click').on('click', function() {
+        const requestId = $(this).data('request-id');
+        console.log('Approve Request ID:', requestId); // Log the ID to confirm
+        if (requestId !== undefined) {
+            updateStatus(requestId, 'approved');
+        } else {
+            console.error('Request ID is undefined');
+        }
+    });
+
+    // Attach click event for reject buttons
+    $(".reject-btn").off('click').on('click', function() {
+        const requestId = $(this).data('request-id');
+        console.log('Reject Request ID:', requestId); // Log the ID to confirm
+        if (requestId !== undefined) {
+            updateStatus(requestId, 'rejected');
+        } else {
+            console.error('Request ID is undefined');
+        }
+    });
+}
+
+
+
+    // Function to update status of the request
+    function updateStatus(requestId, status) {
+        $.ajax({
+            url: "{% url 'update_status' 0 %}".replace('0', requestId),  // Ensure correct ID is used
+            method: 'POST',
+            contentType: 'application/json',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+            },
+            data: JSON.stringify({ status: status }),
+            success: function(data) {
+                const row = $(`#request-${requestId}`);
+                row.find('.status-cell').text(data.status);
+            },
+            error: function(jqXHR, textStatus, errorThrown) {
+                console.error('Error updating status:', textStatus, errorThrown);
+                alert('Error updating status: ' + jqXHR.responseText);
+            }
+        });
+    }
+}); // Corrected closing brace and parentheses
+
+
+
+
+// SORTING TO VARIOUS TABLES 
+        function sortTable(tableId, columnIndex) {
+            const table = document.getElementById(tableId);
+            let rows = Array.from(table.rows).slice(1);
+            const isAscending = table.dataset.sortOrder !== 'asc';
+            table.dataset.sortOrder = isAscending ? 'asc' : 'desc';
+
+            rows.sort((a, b) => {
+                const aText = a.cells[columnIndex].innerText.trim();
+                const bText = b.cells[columnIndex].innerText.trim();
+                return isAscending ? aText.localeCompare(bText) : bText.localeCompare(aText);
+            });
+
+            for (const row of rows) {
+                table.appendChild(row);  // Reattach rows in the new order
+            }
+        }
+                // Search function for the employee table
+        $("#search").on("input", function() {
+            const query = $(this).val().toLowerCase();
+            
+            // Get all rows in the employee table body
+            const rows = $("#employeeTable tbody tr");
+
+            rows.each(function() {
+                const row = $(this);
+                const rowData = row.text().toLowerCase();
+
+                // Show row if it matches the search query, otherwise hide it
+                if (rowData.includes(query)) {
+                    row.show();
+                } else {
+                    row.hide();
+                }
+            });
+        });
+
+                $("#addProgramToEmployeeForm").on("submit", function(e) {
+            e.preventDefault();  // Prevent the default form submission
+
+            $.ajax({
+                type: "POST",
+                url: "{% url 'add_program_to_employee' %}",  // Adjust according to your routing
+                data: $(this).serialize(),
+                success: function(response) {
+                    if (response.success) {
+                        alert(response.message);  // Show success message
+                    } else {
+                        alert("Failed to add program: " + response.error);  // Show error message
+                    }
+                    // Optionally reset the form
+                    $("#addProgramToEmployeeForm")[0].reset();
+                },
+                error: function() {
+                    alert("There was an error processing your request.");
+                }
+            });
+        });
+
+
+
+        // Attach sorting for employee table headers
+        $("#employeeTable th").each(function(index) {
+            $(this).on("click", function () {
+                sortTable("employeeTable", index);
+            });
+        });
+
+        // Attach sorting for requests table headers
+        $("#requestsTable th").each(function(index) {
+            $(this).on("click", function() {
+                sortTable("requestsTable", index);
+            });
+        });
+
+    // STATISTICS FUNCTIONS 
+    $(document).ready(function() {
+    // Function to fetch and update statistics
+
+    function fetchStatistics() {
+        $.ajax({
+            url: "{% url 'get_statistics' %}",  // Add your URL for fetching statistics
+            method: "GET",
+            dataType: 'json',
+            success: function(data) {
+                // Update the chart with the new data
+                updateChart(data);
+            },
+            error: function(jqXHR, textStatus, errorThrown) {
+                console.error('Error fetching statistics:', textStatus, errorThrown);
+            }
+        });
+    }
+
+    // Initialize the chart
+    const ctx = document.getElementById('employeeStatsChart').getContext('2d');
+    let employeeStatsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Total Employees', 'Full-Time Employees', 'Part-Time Employees', 'Pending Requests'],
+            datasets: [{
+                label: 'Employee Statistics',
+                data: [0, 0, 0, 0], // Initial placeholder values
+                backgroundColor: [
+                    'rgba(75, 192, 192, 0.6)', // Total Employees
+                    'rgba(54, 162, 235, 0.6)',  // Full-Time Employees
+                    'rgba(255, 206, 86, 0.6)',   // Part-Time Employees
+                    'rgba(255, 99, 132, 0.6)'    // Pending Requests
+                ],
+                borderColor: [
+                    'rgba(75, 192, 192, 1)',
+                    'rgba(54, 162, 235, 1)',
+                    'rgba(255, 206, 86, 1)',
+                    'rgba(255, 99, 132, 1)'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    // Function to update chart with new data
+    function updateChart(data) {
+        employeeStatsChart.data.datasets[0].data = [
+            Math.round(data.total_employees),
+            Math.round(data.full_time_count),
+            Math.round(data.part_time_count),
+            Math.round(data.pending_requests_count)
+        ];
+        employeeStatsChart.update();  // Refresh the chart
+    }
+
+
+    // Fetch statistics initially
+    fetchStatistics();
+
+    // Refresh the statistical data every 10 seconds
+    setInterval(fetchStatistics, 60000); // 1000 = 1 second 
+    });
+</script>
+</body>
+</html>
